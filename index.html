@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>2학기 통학비 계산기</title>
-<meta name="robots" content="noindex,nofollow">
+<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
 <style>
@@ -175,7 +175,7 @@ input[type=date],#note{background:var(--bg);border:1px solid var(--line);border-
 <p id="n-msg" role="alert"></p><div><button type="button" id="n-no">취소</button><button class="go" id="n-ok">추가</button></div></form></dialog>
 <dialog id="day"><p><b id="dayname"></b></p><div id="qk"></div><div><label for="own">직접 입력</label><input id="own" type="number" min="0" max="10" inputmode="numeric"><button id="ownok">적용</button></div><div><button id="back">기본값으로</button><button id="shut">닫기</button></div></dialog>
 
-<script src="config.js?v=2"></script>
+<script src="config.js"></script>
 <script>
 {
 const $ = i => document.getElementById(i), W = '일월화수목금토';
@@ -183,21 +183,20 @@ const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 const won = n => n.toLocaleString('ko-KR') + '원';
 const dow = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const LV = { 유: '유치원', 초: '초등', 중: '중등', 고: '고등', 전: '전공과' };
-const API = (typeof API_URL === 'string' ? API_URL : '').trim();
+const API = String(window.API_URL || '').trim();
 let cal, st = [], sel = { lv: '유', yr: '', cl: '' }, cur = null, rec = null, pick = null, layer = 'P', dirty = false, hist = [], busy = false, view = 'class', gone = [], lastRev = 0;
 
-/* 자료는 모두 앱스크립트 서버를 거쳐 구글 시트에 저장합니다. 이 파일에는 학생 정보가 없습니다. */
+/* config.js에 적은 앱스크립트 주소로 요청합니다. 앱스크립트는 사전 확인 요청을 받지 않으므로 text/plain으로 보냅니다. */
 const keep = (box, k, v) => { try { return v === undefined ? window[box].getItem(k) || '' : window[box].setItem(k, v); } catch { return ''; } };
 let code = keep('sessionStorage', 'tonghak.code');
-async function call(fn, arg) {
-  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 60000);
-  let r;
-  try { r = JSON.parse(await (await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ code, fn, arg }), signal: stop.signal })).text()); }
-  catch { throw new Error('서버와 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'); }
-  finally { clearTimeout(t); }
-  if (!r.ok) throw Object.assign(new Error(r.error || '알 수 없는 오류입니다.'), { auth: r.auth });
-  return r.data;
-}
+const call = async (fn, arg) => {
+  let t;
+  try { t = await (await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ code, fn, arg }), redirect: 'follow' })).text(); }
+  catch { throw new Error('앱스크립트에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요.'); }
+  let r; try { r = JSON.parse(t); } catch { throw new Error('앱스크립트가 응답하지 않습니다. 배포할 때 액세스 권한을 "모든 사용자"로 했는지 확인해 주세요.'); }
+  if (r.error) throw new Error(r.error);
+  return r.ok;
+};
 
 const base = (p, d) => d >= p.a && d <= p.b ? p.w[dow(d) - 1] : 0;
 const at = (p, d) => p.ov[d] ?? base(p, d);
@@ -209,10 +208,9 @@ const uniq = a => [...new Set(a)];
 const inClass = () => st.filter(s => { const p = part(s); return p.lv === sel.lv && p.yr === sel.yr && p.cl === sel.cl; });
 
 const rank = g => { const p = part({ grade: g }); return Object.keys(LV).indexOf(p.lv) * 1e4 + p.yr * 100 + +p.cl; };
-
-/* 시트3은 저장을 마친 뒤 따로 씁니다. 실패해도 입력 내용은 저장소에 남아 있습니다. */
-let sheetJob = Promise.resolve();
-const toSheet = rev => sheetJob = sheetJob.then(() => call('sheet', rev)).then(() => '', e => e.message || String(e)).then(bad => { if (bad) { $('allmsg').textContent = '구글 시트3에 쓰지 못했습니다. ' + bad; say('저장은 됐지만 구글 시트3에는 쓰지 못했습니다. ' + bad, true); } return !bad; });
+const why = e => e?.message || String(e);
+/* 저장할 때 앱스크립트가 시트3까지 함께 쓰므로, 전체 현황의 다시 쓰기 단추에서만 따로 부릅니다. */
+const toSheet = async rev => { if (rev) return true; try { return await call('sheet'); } catch (e) { $('allmsg').textContent = '구글 시트3에 쓰지 못했습니다. ' + why(e); return false; } };
 
 /* 다른 선생님이 바꾼 학생만 조용히 갈아 끼웁니다. 입력 중인 학생의 화면은 건드리지 않습니다. */
 function merge(list) {
@@ -238,17 +236,17 @@ function merge(list) {
   if (shape && !(cur && dirty && mine?.deleted)) drawPick();
   drawList(); if (view === 'all') drawAll();
 }
-/* 30초마다, 그리고 화면으로 돌아올 때 다른 선생님이 바꾼 학생만 가져옵니다. */
-let polling = false;
-async function poll() {
-  if (polling || document.hidden) return;
-  polling = true;
-  try { const r = await call('changes', lastRev); merge(r.students); lastRev = Math.max(lastRev, r.rev); } catch {}
-  polling = false;
+/* 15초마다, 그리고 화면으로 돌아올 때 바뀐 학생이 있는지 물어봅니다. 저장 중에는 쉽니다. */
+let pulling = false;
+async function pull() {
+  if (pulling || busy || document.hidden) return;
+  pulling = true;
+  try { const r = await call('changes', lastRev); merge(r.students); if (!busy) lastRev = Math.max(lastRev, r.rev); } catch {}
+  pulling = false;
 }
 function listen() {
-  setInterval(poll, 30000);
-  document.addEventListener('visibilitychange', poll);
+  setInterval(pull, 15000);
+  document.addEventListener('visibilitychange', pull);
 }
 
 /* 아직 저장하지 않은 학생은 시트의 이동 횟수와 비고(예: 등교(매일)/하교(금))로 기본값을 제안합니다. */
@@ -467,9 +465,9 @@ function classPdf() {
 $('pdf').onclick = () => guard(async () => {
   try {
     const f = classPdf();
-    const a = document.createElement('a'); a.href = URL.createObjectURL(f.blob); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    { const a = document.createElement('a'); a.href = URL.createObjectURL(f.blob); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
     say('PDF를 내려받았습니다. 저장된 내용만 들어갑니다.');
-  } catch (e) { say('PDF를 만들지 못했습니다. ' + (e?.message || e), true); }
+  } catch (e) { say(e?.code === 'declined' ? 'PDF 내려받기를 취소했습니다.' : 'PDF를 만들지 못했습니다. ' + (e?.message || e), e?.code !== 'declined'); }
 });
 
 const FARE = { 유: 0, 초: 0, 중: 400, 고: 400, 전: 1400 }, opts = a => a.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
@@ -508,8 +506,8 @@ $('tab-class').onclick = () => show('class');
 $('tab-all').onclick = () => guard(() => { open(st.find(s => s.id === cur.id)); show('all'); });
 $('rows').onclick = e => { const g = e.target.dataset.g; if (g) { sel = part({ grade: g }); drawPick(); open(inClass()[0]); show('class'); scrollTo(0, 0); } };
 
-async function start() {
-  if (!API) return $('termline').textContent = '아직 서버가 연결되지 않았습니다. config.js에 앱스크립트 웹 앱 주소를 넣어 주세요.';
+async function start(hotData) {
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(API) && !window.API_TEST) { $('termline').textContent = 'config.js에 앱스크립트 웹 앱 주소(/exec로 끝나는 주소)를 넣어 주세요.'; return; }
   if (!code) return $('login').showModal();
   try {
     const r = await call('getData'); cal = r.calendar; st = r.students.filter(s => !s.deleted); gone = r.students.filter(s => s.deleted);
@@ -520,14 +518,17 @@ async function start() {
     $('termline').innerHTML = `수업일수 <b>${cal.school.length}일</b> · ${f(cal.start)} ~ ${f(cal.end)}`;
     sel = part(st[0]); try { const k = JSON.parse(keep('localStorage', 'tonghak.class')); if (st.some(s => { const p = part(s); return p.lv === k.lv && p.yr === k.yr && p.cl === k.cl; })) sel = k; } catch {}
     drawPick(); drawCal(); show('class');
-    open(inClass()[0]);
+    let s = inClass()[0];
+    if (hotData?.id) { const k = st.find(x => x.id === hotData.id); if (k) { sel = part(k); drawPick(); s = k; } }
+    open(s);
+    if (hotData?.rec) { rec = hotData.rec; $('note').value = hotData.note; $('excl').checked = rec.excluded; touch(); paint(); }
   } catch (e) {
     const m = e.message || String(e);
-    if (e.auth) { code = ''; keep('sessionStorage', 'tonghak.code', ''); $('codemsg').textContent = '접속 코드가 맞지 않습니다.'; return $('login').showModal(); }
+    if (m.includes('접속 코드가 맞지')) { code = ''; keep('sessionStorage', 'tonghak.code', ''); $('codemsg').textContent = '접속 코드가 맞지 않습니다.'; return $('login').showModal(); }
     $('termline').textContent = '자료를 불러오지 못했습니다. ' + m;
   }
 }
-$('codef').onsubmit = e => { e.preventDefault(); code = $('code').value.trim(); $('codemsg').textContent = ''; $('login').close(); $('termline').textContent = '불러오는 중입니다.'; start(); };
+$('codef').onsubmit = e => { e.preventDefault(); code = $('code').value.trim(); $('codemsg').textContent = ''; $('login').close(); start(); };
 start();
 }
 </script>
