@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>2학기 통학비 계산기</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1516);--ink:light-dark(#14191b,#e9eeee);--mute:light-dark(#5b6669,#9dabad);--line:light-dark(#dde2e3,#2b3638);--soft:light-dark(#f3f6f6,#182123);--main:light-dark(#0b5d63,#5fc0c4);--on:light-dark(#fff,#0b1718);--home:light-dark(#93500a,#eab068);--red:light-dark(#d3221c,#ff7b72);--sat:light-dark(#2456c7,#8db1ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR","Malgun Gothic",sans-serif;word-break:keep-all;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--main);border-color:var(--main);color:var(--on);font-weight:500}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding-block:22px 16px}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(26px,3.4vw,34px);line-height:1.1;font-weight:700}
+#termline{color:var(--mute);margin-top:6px}
+#termline b{color:var(--ink)}
+.tabs{display:flex;gap:4px}
+.tabs button{border-color:transparent}
+.tabs [aria-pressed=true]{background:var(--soft);font-weight:700}
+.pick{border-block:1px solid var(--line);padding-block:12px}
+.pick .wrap{display:flex;flex-wrap:wrap;gap:10px 28px}
+.seg{display:flex;align-items:center;gap:10px}
+.seg>span{color:var(--mute);font-size:14px}
+.seg div{display:flex;flex-wrap:wrap;gap:4px}
+.seg button[aria-pressed=true]{background:var(--main);border-color:var(--main);color:var(--on);font-weight:500}
+</style>
+<header><div class="wrap">
+  <div><h1>2학기 통학비 계산기</h1><p id="termline" class="num">불러오는 중입니다.</p></div>
+  <div class="tabs"><button id="tab-class" aria-pressed="true">반별 입력</button><button id="tab-all" aria-pressed="false">전체 현황</button></div>
+</div></header>
+<div class="pick" id="pick"><div class="wrap">
+  <div class="seg"><span>학교급</span><div id="lv"></div></div>
+  <div class="seg" id="yrbox"><span>학년</span><div id="yr"></div></div>
+  <div class="seg" id="clbox"><span>반</span><div id="cl"></div></div>
+</div></div>
+
+<style>
+#work{display:grid;grid-template-columns:250px minmax(0,1fr);gap:32px;padding-block:22px 110px}
+#list button{display:grid;grid-template-columns:1fr auto;width:100%;text-align:start;padding:9px 12px;border:0;border-bottom:1px solid var(--line);border-radius:0;gap:0 8px}
+#list button[aria-current=true]{background:var(--soft);box-shadow:inset 0 0 0 2px var(--main);border-radius:6px}
+#list small{color:var(--mute);font-size:13px}
+#list small.done{color:var(--main)}
+#aside-btn{display:grid;gap:8px}
+#sum{padding:14px 12px;display:grid;gap:2px}
+#sum b{font-size:22px}
+#sum span{color:var(--mute);font-size:14px}
+.who{position:sticky;top:0;z-index:2;background:var(--bg);display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 18px;align-items:center;padding-block:10px;border-bottom:1px solid var(--line)}
+.who h2{font-size:26px;line-height:1.2;overflow-wrap:anywhere}
+#total{font-size:30px;font-weight:700;line-height:1.1;white-space:nowrap}
+.sub{display:flex;flex-wrap:wrap;gap:2px 24px;justify-content:space-between;color:var(--mute);font-size:14px;padding-top:8px}
+#calc{text-align:end}
+.fill{background:var(--soft);border-radius:8px;padding:14px 16px;margin-block:18px;display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.days{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.days span,.row label{font-size:14px;color:var(--mute);margin-inline-end:4px}
+.days button{min-width:48px;padding:0}
+.days label{display:flex;align-items:center;gap:4px;margin:0;color:var(--ink);font-size:16px}
+select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 6px}
+input[type=date],#note{background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 10px}
+#layer{display:flex;gap:4px;flex-wrap:wrap}
+#layer [aria-pressed=true],#bulk [aria-pressed=true]{border-color:var(--main);box-shadow:inset 0 0 0 1px var(--main);font-weight:700}
+</style>
+<main class="wrap">
+<div id="work" hidden>
+  <aside><div id="list"></div><div id="sum" class="num"></div><div id="aside-btn"><button id="pdf">우리 반 PDF 내려받기</button><button id="add">학생 추가</button></div></aside>
+  <section id="detail">
+    <div class="who"><h2 id="name"></h2><div id="total" class="num"></div><button id="save" class="go">저장</button></div>
+    <div class="sub num"><p id="was"></p><p id="calc"></p></div>
+    <div class="fill">
+      <div id="layer"><button data-l="P">보호자</button><button data-l="S">학생 본인</button></div>
+      <div class="row">
+        <div class="days" id="bulk"><span>전체 요일</span></div>
+        <div class="days" id="week"></div>
+      </div>
+      <div class="row">
+        <div><label for="from">적용 기간</label><input type="date" id="from"> ~ <input type="date" id="to" aria-label="적용 기간 끝"></div>
+        <button id="undo">되돌리기</button><button id="clear">날짜별 변경 지우기</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="brush"> 연속 결석 표시 (켜면 날짜를 누를 때마다 바로 0회)</label>
+    </div>
+
+    <style>
+    #cal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 24px}
+    .m h3{display:flex;justify-content:space-between;align-items:baseline;font-size:19px;margin-bottom:6px}
+    .m h3 span{font-size:14px;font-weight:400;color:var(--mute)}
+    .g{display:grid;grid-template-columns:.72fr repeat(5,1.2fr) .72fr;border:1px solid var(--line);border-width:1px 0 0 1px}
+    .g>*{border:1px solid var(--line);border-width:0 1px 1px 0}
+    .h{text-align:center;font-size:13px;background:var(--soft);padding:3px 0}
+    .d{min-height:62px;padding:5px 6px;font-size:14px;overflow:hidden;border-radius:0;text-align:start;display:flex;flex-direction:column;align-items:flex-start;width:100%;line-height:1.35}
+    .d em{display:block;font-style:normal;font-size:12px;line-height:1.2;overflow-wrap:anywhere}
+    .d b{display:block;font-size:16px;color:var(--main)}
+    .d b.zero{color:var(--mute);font-weight:400}
+    .d.mod{background:color-mix(in srgb,var(--home) 16%,var(--bg))}
+    .d.mod b{color:var(--home);font-weight:700}
+    .red{color:var(--red)}.sat{color:var(--sat)}.out{opacity:.38}
+    .hol{background:color-mix(in srgb,var(--red) 8%,var(--bg))}
+    button.d:hover{background:var(--soft)}
+    .extra{margin-top:22px;display:grid;gap:10px}
+    .extra label{font-size:14px;color:var(--mute)}
+    #note{width:100%}
+    .chk{display:flex;gap:10px;align-items:center;min-height:44px}
+    .chk input{width:20px;height:20px;accent-color:var(--main)}
+    #bar{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-block:10px;z-index:2}
+    #bar .wrap{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
+    #msg{margin-inline-end:auto;font-size:14px;color:var(--mute)}
+    #msg.err{color:var(--red)}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:0 10px;height:44px;border-bottom:1px solid var(--line);text-align:end}
+    th{font-size:14px;color:var(--mute);font-weight:400}
+    th:first-child,td:first-child{text-align:start;padding-inline-start:0}
+    td button{border:0;padding:0;color:var(--main);text-decoration:underline;text-underline-offset:3px;background:none}
+    tfoot td{font-weight:700;font-size:18px;height:56px}
+    dialog{border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:22px;max-width:min(400px,calc(100vw - 32px))}
+    dialog::backdrop{background:#0008}
+    #rep{margin-top:30px}#rep h3{font-size:19px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+    #nomod{color:var(--mute)}
+    #qk{display:grid;grid-template-columns:repeat(5,1fr)}#qk button{padding:0}
+    #own{width:72px;min-height:44px;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+    form{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center}form h3,form>div,#n-msg{grid-column:1/-1}form label{font-size:14px;color:var(--mute)}#n-msg,#codemsg{color:var(--red);font-size:14px}#codef>*{grid-column:1/-1}#askt{font-size:18px}#gone{margin-top:26px}#gonelist button{margin:8px 8px 0 0}form input:disabled{opacity:.4}
+    form input,form select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 10px}
+    @media print{#pick,.tabs,.fill,aside,#bar,.extra,#print{display:none!important}#work{display:block;padding:0}.d{min-height:40px}#cal{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}*{print-color-adjust:exact}}
+    dialog div{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;justify-content:flex-end}
+    @media(max-width:1000px){#cal{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:760px){
+      header{padding-block:14px 10px}.seg{width:100%}.seg>span{flex:none;width:42px}.seg button{padding:0 12px}
+      #work{grid-template-columns:minmax(0,1fr);gap:12px;padding-block:14px 130px}
+      #list{display:flex;gap:6px;overflow-x:auto;padding:3px}#list button{flex:none;width:auto;min-width:124px;border:1px solid var(--line);border-radius:6px}
+      #sum{display:flex;justify-content:space-between;align-items:baseline;padding:10px 4px}#aside-btn{grid-template-columns:1fr 1fr}#aside-btn button{padding:0 6px;font-size:15px}
+      .who{gap:4px 10px}.who h2{font-size:21px}#total{font-size:22px}#calc{text-align:start}
+      .fill{padding:12px;margin-block:12px}#bulk span{width:100%}#bulk button{flex:1;min-width:44px}#week{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;gap:4px}#week label{flex-direction:column;gap:0;font-size:14px}#week select{width:100%;padding:0 2px}
+      .g{grid-template-columns:.8fr repeat(5,1.1fr) .8fr}.d{padding:4px;min-height:58px}.d em{font-size:11px}
+      #bar .wrap{gap:6px}#msg{width:100%}#next{width:100%}input[type=date]{width:138px;padding:0 6px}th,td{padding-inline:4px}dialog{padding:18px}
+    }
+    </style>
+    <div id="cal"></div>
+    <div id="rep"><h3>날짜별 변경 내역<button id="print">인쇄</button></h3><table id="modt" class="num"><thead><tr><th>날짜</th><th>기본</th><th>변경</th><th>금액</th></tr></thead><tbody id="mods"></tbody></table><p id="nomod">변경한 날짜가 없습니다. 달력에서 날짜를 누르면 횟수를 바꿀 수 있습니다.</p></div>
+    <div class="extra">
+      <div><label for="note">비고 (시트 M열)</label><input id="note" maxlength="500" autocomplete="off"></div>
+      <label class="chk"><input type="checkbox" id="excl"> 지급 제외 (쌍둥이·자매·학교버스 등, 일수만 기록하고 0원 처리)</label>
+      <div><button id="drop" class="red">이 학생 삭제</button></div>
+    </div>
+  </section>
+</div>
+<div id="all" hidden style="padding-block:22px 60px"><table class="num"><thead><tr><th>반</th><th>학생</th><th>입력 완료</th><th>저장된 금액</th></tr></thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table><div id="gone" hidden><h3>삭제한 학생</h3><div id="gonelist"></div></div><p style="margin-top:22px"><button id="resend">구글 시트3 다시 쓰기</button></p><p id="allmsg" role="status" style="margin-top:10px"></p></div>
+</main>
+<div id="bar" hidden><div class="wrap"><span id="msg" role="status"></span><button id="next" class="go">저장하고 다음 학생</button></div></div>
+<dialog id="ask" aria-labelledby="askt"><p id="askt"></p><div><button id="cancel">취소</button><button id="no">아니요</button><button id="yes" class="go">예</button></div></dialog>
+<dialog id="login"><form id="codef"><h3>접속 코드</h3><p>안내받은 코드를 입력해 주세요.</p><input id="code" type="password" autocomplete="off" required aria-label="접속 코드"><p id="codemsg" role="alert"></p><div><button class="go">들어가기</button></div></form></dialog>
+<dialog id="new"><form id="newf"><h3>학생 추가</h3>
+<label for="n-lv">학교급</label><select id="n-lv"></select>
+<label for="n-yr">학년</label><input id="n-yr" type="number" min="1" max="9" required>
+<label for="n-cl">반</label><input id="n-cl" type="number" min="1" max="30" required>
+<label for="n-name">이름</label><input id="n-name" maxlength="30" required autocomplete="off">
+<label for="n-p">보호자 하루 횟수</label><select id="n-p"></select>
+<label for="n-s">학생 하루 횟수</label><select id="n-s"></select>
+<label for="n-f">학생 편도 요금</label><input id="n-f" type="number" min="0" step="100" required>
+<label for="n-note">비고</label><input id="n-note" maxlength="500" autocomplete="off">
+<p id="n-msg" role="alert"></p><div><button type="button" id="n-no">취소</button><button class="go" id="n-ok">추가</button></div></form></dialog>
+<dialog id="day"><p><b id="dayname"></b></p><div id="qk"></div><div><label for="own">직접 입력</label><input id="own" type="number" min="0" max="10" inputmode="numeric"><button id="ownok">적용</button></div><div><button id="back">기본값으로</button><button id="shut">닫기</button></div></dialog>
+
+<script src="config.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), W = '일월화수목금토';
+const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const won = n => n.toLocaleString('ko-KR') + '원';
+const dow = d => new Date(d + 'T00:00:00Z').getUTCDay();
+const LV = { 유: '유치원', 초: '초등', 중: '중등', 고: '고등', 전: '전공과' };
+const API = (typeof API_URL === 'string' ? API_URL : '').trim();
+let cal, st = [], sel = { lv: '유', yr: '', cl: '' }, cur = null, rec = null, pick = null, layer = 'P', dirty = false, hist = [], busy = false, view = 'class', gone = [], lastRev = 0;
+
+/* 자료는 모두 앱스크립트 서버를 거쳐 구글 시트에 저장합니다. 이 파일에는 학생 정보가 없습니다. */
+const keep = (box, k, v) => { try { return v === undefined ? window[box].getItem(k) || '' : window[box].setItem(k, v); } catch { return ''; } };
+let code = keep('sessionStorage', 'tonghak.code');
+async function call(fn, arg) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 60000);
+  let r;
+  try { r = JSON.parse(await (await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ code, fn, arg }), signal: stop.signal })).text()); }
+  catch { throw new Error('서버와 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'); }
+  finally { clearTimeout(t); }
+  if (!r.ok) throw Object.assign(new Error(r.error || '알 수 없는 오류입니다.'), { auth: r.auth });
+  return r.data;
+}
+
+const base = (p, d) => d >= p.a && d <= p.b ? p.w[dow(d) - 1] : 0;
+const at = (p, d) => p.ov[d] ?? base(p, d);
+const tally = p => { const by = {}; let total = 0, days = 0; for (const d of cal.school) { const n = at(p, d); if (n) { by[n] = (by[n] || 0) + 1; total += n; days++; } } return { by, total, days }; };
+const money = (s, r) => { const p = tally(r.P), q = tally(r.S); return { p, q, P: r.excluded ? 0 : p.total * s.fareP, S: r.excluded ? 0 : q.total * s.fareS }; };
+const part = s => { const m = s.grade.match(/^(.)(\d+)-(\d+)$/); return m ? { lv: m[1], yr: m[2], cl: m[3] } : { lv: '유', yr: '', cl: '' }; };
+const won2 = s => { if (!s.saved) return 0; const m = money(s, s); return m.P + m.S; };
+const uniq = a => [...new Set(a)];
+const inClass = () => st.filter(s => { const p = part(s); return p.lv === sel.lv && p.yr === sel.yr && p.cl === sel.cl; });
+
+const rank = g => { const p = part({ grade: g }); return Object.keys(LV).indexOf(p.lv) * 1e4 + p.yr * 100 + +p.cl; };
+
+/* 시트3은 저장을 마친 뒤 따로 씁니다. 실패해도 입력 내용은 저장소에 남아 있습니다. */
+let sheetJob = Promise.resolve();
+const toSheet = rev => sheetJob = sheetJob.then(() => call('sheet', rev)).then(() => '', e => e.message || String(e)).then(bad => { if (bad) { $('allmsg').textContent = '구글 시트3에 쓰지 못했습니다. ' + bad; say('저장은 됐지만 구글 시트3에는 쓰지 못했습니다. ' + bad, true); } return !bad; });
+
+/* 다른 선생님이 바꾼 학생만 조용히 갈아 끼웁니다. 입력 중인 학생의 화면은 건드리지 않습니다. */
+function merge(list) {
+  let shape = false, mine = null, any = false;
+  for (const s of list) {
+    lastRev = Math.max(lastRev, s.rev);
+    const old = st.find(x => x.id === s.id) || gone.find(x => x.id === s.id);
+    if (old && old.rev >= s.rev) continue;
+    any = true;
+    if (!old || old.deleted !== s.deleted) shape = true;
+    st = st.filter(x => x.id !== s.id); gone = gone.filter(x => x.id !== s.id);
+    (s.deleted ? gone : st).push(s);
+    if (cur && s.id === cur.id) mine = s;
+  }
+  if (!any) return;
+  arrange();
+  if (!st.length) return;
+  if (mine && !busy) {
+    if (dirty) say(mine.deleted ? '다른 선생님이 이 학생을 삭제했습니다. 입력하던 내용은 화면에 그대로 있습니다.' : '다른 선생님이 이 학생을 저장했습니다. 입력하던 내용은 그대로 두었습니다.', true);
+    else if (mine.deleted) { drawPick(); open(inClass()[0]); say('다른 선생님이 삭제한 학생이라 목록에서 뺐습니다.'); }
+    else { const l = layer; open(mine); layer = l; paint(); say('다른 선생님이 저장한 내용으로 바뀌었습니다.'); }
+  }
+  if (shape && !(cur && dirty && mine?.deleted)) drawPick();
+  drawList(); if (view === 'all') drawAll();
+}
+/* 30초마다, 그리고 화면으로 돌아올 때 다른 선생님이 바꾼 학생만 가져옵니다. */
+let polling = false;
+async function poll() {
+  if (polling || document.hidden) return;
+  polling = true;
+  try { const r = await call('changes', lastRev); merge(r.students); lastRev = Math.max(lastRev, r.rev); } catch {}
+  polling = false;
+}
+function listen() {
+  setInterval(poll, 30000);
+  document.addEventListener('visibilitychange', poll);
+}
+
+/* 아직 저장하지 않은 학생은 시트의 이동 횟수와 비고(예: 등교(매일)/하교(금))로 기본값을 제안합니다. */
+function suggest(s) {
+  const days = t => t === '매일' ? [1, 2, 3, 4, 5] : [...t].map(c => W.indexOf(c)).filter(n => n > 0 && n < 6);
+  const fill = n => Array(5).fill(Number(n) || 0), mk = w => ({ w, a: cal.start, b: cal.end, ov: {} });
+  let w = fill(0), hit = false;
+  for (const [, k, t] of `${s.note}/${s.note2}`.matchAll(/(등하교|등교|하교)\((매일|[월화수목금,·\s]+)\)/g)) { hit = true; for (const d of days(t)) w[d - 1] += k === '등하교' ? 4 : 2; }
+  const only = [...s.note.matchAll(/([월화수목금]+)(?:요일)?\s*[등하]교만/g)].pop();
+  if (!hit && only) { hit = true; for (const d of days(only[1])) w[d - 1] = 2; }
+  return { P: mk(hit ? w : fill(s.tripP)), S: mk(fill(s.tripS)) };
+}
+
+const seg = (id, items, val) => $(id).innerHTML = items.map(([v, t]) => `<button data-v="${esc(v)}" aria-pressed="${v === val}">${esc(t)}</button>`).join('');
+function drawPick() {
+  const ps = st.map(part);
+  seg('lv', Object.entries(LV).filter(([k]) => ps.some(p => p.lv === k)), sel.lv);
+  const ys = uniq(ps.filter(p => p.lv === sel.lv).map(p => p.yr)).filter(Boolean).sort((a, b) => a - b);
+  if (!ys.includes(sel.yr)) sel.yr = ys[0] || '';
+  const cs = uniq(ps.filter(p => p.lv === sel.lv && p.yr === sel.yr).map(p => p.cl)).filter(Boolean).sort((a, b) => a - b);
+  if (!cs.includes(sel.cl)) sel.cl = cs[0] || '';
+  seg('yr', ys.map(y => [y, y + '학년']), sel.yr); seg('cl', cs.map(c => [c, c + '반']), sel.cl);
+  $('yrbox').hidden = $('clbox').hidden = !ys.length;
+}
+function drawList() {
+  const a = inClass(), done = a.filter(s => s.saved);
+  $('list').innerHTML = a.map((s, i) => `<button data-i="${i}" aria-current="${s.id === cur?.id}"><b>${esc(s.name)}</b><span class="num">${s.saved ? won(won2(s)) : ''}</span><small class="${s.saved ? 'done' : ''}">${s.saved ? '저장됨' + (s.excluded ? ' · 지급 제외' : '') : '미입력'}</small></button>`).join('');
+  $('sum').innerHTML = `<span>반 합계 (${done.length}/${a.length}명 입력)</span><b>${won(done.reduce((n, s) => n + won2(s), 0))}</b>`;
+}
+function open(s) {
+  if (!s) return;
+  cur = s; const g = suggest(s); rec = structuredClone({ P: s.P || g.P, S: s.S || g.S, excluded: s.excluded }); dirty = false; hist = [];
+  layer = s.fareS && !+s.tripP.split('/')[0] ? 'S' : 'P';
+  $('name').textContent = s.name;
+  $('was').textContent = s.grade + (s.saved ? ` · 저장 ${s.saved}` : s.amt0 ? ` · 아직 미입력 (기존 시트 금액 ${won(s.amt0)})` : ' · 아직 미입력') + (s.note2 ? ` · ${s.note2}` : '');
+  $('note').value = s.note; $('excl').checked = s.excluded;
+  $('from').min = $('to').min = cal.start; $('to').max = $('from').max = cal.end;
+  $('layer').hidden = !s.fareS;
+  say(s.saved ? '' : s.added ? '추가한 학생입니다. 횟수를 확인한 뒤 저장해 주세요.' : '시트의 이동 횟수와 비고로 채운 기본값입니다. 확인한 뒤 저장해 주세요.'); drawList(); paint();
+}
+function drawCal() {
+  const out = []; let [y, m] = cal.start.split('-').map(Number); const [ey, em] = cal.end.split('-').map(Number), school = new Set(cal.school);
+  for (; y < ey || y === ey && m <= em; m === 12 ? (y++, m = 1) : m++) {
+    const pre = `${y}-${String(m).padStart(2, '0')}-`, n = new Date(Date.UTC(y, m, 0)).getUTCDate(), first = dow(pre + '01');
+    let h = [...W].map((w, i) => `<div class="h ${i ? i === 6 ? 'sat' : '' : 'red'}">${w}</div>`).join('') + '<div></div>'.repeat(first);
+    for (let i = 1; i <= n; i++) {
+      const d = pre + String(i).padStart(2, '0'), w = dow(d), off = cal.off[d], out_ = d < cal.start || d > cal.end, lab = off || cal.events[d];
+      const c = off || !w ? 'red' : w === 6 ? 'sat' : '', em_ = lab ? `<em>${esc(lab)}</em>` : '';
+      h += school.has(d) ? `<button class="d" data-d="${d}">${i}<b></b>${em_}</button>`
+        : `<div class="d ${c} ${off ? 'hol' : ''} ${out_ ? 'out' : ''}">${i}${em_}</div>`;
+    }
+    h += '<div></div>'.repeat((7 - (first + n) % 7) % 7);
+    out.push(`<div class="m"><h3 class="num">${m}월<span>수업일 ${cal.school.filter(d => d.startsWith(pre)).length}일</span></h3><div class="g num">${h}</div></div>`);
+  }
+  $('cal').innerHTML = out.join('');
+}
+const md = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일 (${W[dow(d)]})`;
+function paint() {
+  const p = rec[layer], fare = layer === 'P' ? cur.fareP : cur.fareS, mods = [];
+  for (const b of $('cal').querySelectorAll('[data-d]')) {
+    const d = b.dataset.d, n = at(p, d), f = base(p, d), t = b.querySelector('b');
+    t.textContent = n + '회'; t.className = n ? '' : 'zero'; b.classList.toggle('mod', n !== f); b.setAttribute('aria-label', `${md(d)} ${n}회${n !== f ? ' 변경됨' : ''}`);
+    if (n !== f) mods.push([d, f, n]);
+  }
+  $('mods').innerHTML = mods.map(([d, f, n]) => `<tr><td>${md(d)}</td><td>${f}회</td><td>${n}회</td><td>${won(n * fare)}</td></tr>`).join('');
+  $('modt').hidden = !mods.length; $('nomod').hidden = !!mods.length;
+  for (const b of $('bulk').querySelectorAll('button')) b.setAttribute('aria-pressed', p.w.every(n => n === +b.dataset.n));
+  p.w.forEach((n, i) => $('w' + i).value = n);
+  $('from').value = p.a; $('to').value = p.b;
+  for (const b of $('layer').children) b.setAttribute('aria-pressed', b.dataset.l === layer);
+  const m = money(cur, rec), t = [], how = (k, y, u) => `${k} ${y.days}일 (${Object.entries(y.by).map(([n, c]) => `${n}회 ${c}일`).join(', ')}), ${y.total}회 × ${won(u)}`;
+  if (m.p.total) t.push(how('보호자', m.p, cur.fareP));
+  if (m.q.total) t.push(how('학생', m.q, cur.fareS));
+  $('total').textContent = won(m.P + m.S);
+  $('calc').innerHTML = [rec.excluded ? '지급 제외' : '', ...t].filter(Boolean).join('<br>') || '통학 횟수가 없습니다';
+  $('undo').disabled = !hist.length; $('clear').disabled = !Object.keys(p.ov).length;
+}
+const say = (t, err) => { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; };
+const touch = () => { dirty = true; say('저장하지 않은 변경이 있습니다.'); };
+function edit(f) { hist.push(JSON.stringify([rec.P, rec.S])); if (hist.length > 50) hist.shift(); f(); touch(); paint(); }
+function set(d, n) { const p = rec[layer]; if (n === null || n === base(p, d)) delete p.ov[d]; else p.ov[d] = Math.max(0, Math.min(10, Math.round(n) || 0)); }
+/* 기본값을 바꿔도 날짜별 변경은 유지하고, 기본값과 같아진 것만 정리합니다. */
+function plan(f) { edit(() => { const p = rec[layer]; f(p); for (const d in p.ov) if (p.ov[d] === base(p, d)) delete p.ov[d]; }); }
+
+let answer = null;
+/* 예/아니요를 묻습니다. 세 번째 단추가 없으면 취소 단추를 숨깁니다. */
+function ask(text, yes = '예', no = '아니요', cancel = '') {
+  $('askt').textContent = text; $('yes').textContent = yes; $('no').textContent = no; $('cancel').textContent = cancel; $('cancel').hidden = !cancel;
+  $('ask').showModal();
+  return new Promise(ok => { answer = ok; });
+}
+for (const k of ['yes', 'no', 'cancel']) $(k).onclick = () => { const f = answer; answer = null; $('ask').close(); f?.(k); };
+$('ask').onclose = () => { answer?.('cancel'); answer = null; };
+/* 이동 전에 저장할지 묻습니다. always면 아직 한 번도 저장하지 않은 학생도 묻습니다. */
+async function guard(f, always) {
+  if (busy) return;
+  if (dirty || always && !cur.saved) {
+    const a = await ask(`${cur.name} 학생의 통학비를 저장하시겠습니까?`, '예', '아니요', '취소');
+    if (a === 'cancel') return;
+    if (a === 'yes') { const ok = await save(false); if (!ok) return; f(); return say(ok); }
+    dirty = false;
+  }
+  f();
+}
+addEventListener('beforeunload', e => { if (dirty) e.preventDefault(); });
+
+for (const k of ['lv', 'yr', 'cl']) $(k).onclick = e => { const b = e.target.closest('button'); if (b) guard(() => { sel[k] = b.dataset.v; drawPick(); keep('localStorage', 'tonghak.class', JSON.stringify(sel)); open(inClass()[0]); }); };
+$('list').onclick = e => { const b = e.target.closest('button'); if (!b) return; const id = inClass()[b.dataset.i].id; if (id !== cur.id) guard(() => open(st.find(s => s.id === id)), true); };
+$('cal').onclick = e => {
+  const b = e.target.closest('button'); if (!b || busy) return; const d = b.dataset.d, n = at(rec[layer], d);
+  if ($('brush').checked) return edit(() => set(d, n ? 0 : null));
+  pick = d; $('dayname').textContent = `${md(d)} · 현재 ${n}회`; $('own').value = n; $('day').showModal();
+};
+const done = n => { $('day').close(); edit(() => set(pick, n)); };
+$('qk').innerHTML = [0, 1, 2, 3, 4].map(n => `<button data-n="${n}">${n}회</button>`).join('');
+$('qk').onclick = e => { if (e.target.dataset.n) done(+e.target.dataset.n); };
+$('ownok').onclick = () => done(+$('own').value); $('back').onclick = () => done(null); $('shut').onclick = () => $('day').close();
+$('bulk').insertAdjacentHTML('beforeend', [0, 1, 2, 3, 4].map(n => `<button data-n="${n}">${n}회</button>`).join(''));
+$('bulk').onclick = e => { const n = e.target.dataset.n; if (n && !busy) plan(p => { p.w = Array(5).fill(+n); }); };
+$('week').innerHTML = [0, 1, 2, 3, 4].map(i => `<label for="w${i}">${W[i + 1]}<select id="w${i}">${[0, 1, 2, 3, 4].map(n => `<option value="${n}">${n}회</option>`).join('')}</select></label>`).join('');
+$('week').onchange = e => { const i = +e.target.id.slice(1), n = +e.target.value; if (!busy) plan(p => { p.w[i] = n; }); };
+$('layer').onclick = e => { if (e.target.dataset.l) { layer = e.target.dataset.l; paint(); } };
+$('from').onchange = $('to').onchange = () => {
+  const a = $('from').value, b = $('to').value;
+  if (busy || !a || !b || a > b || a < cal.start || b > cal.end) { paint(); return say(`적용 기간은 ${md(cal.start)}부터 ${md(cal.end)} 사이로 정해 주세요.`, true); }
+  plan(p => { p.a = a; p.b = b; });
+};
+$('clear').onclick = () => busy || edit(() => { rec[layer].ov = {}; });
+$('print').onclick = () => print();
+$('undo').onclick = () => { if (hist.length && !busy) { [rec.P, rec.S] = JSON.parse(hist.pop()); touch(); paint(); } };
+$('note').oninput = touch;
+$('excl').onchange = e => { rec.excluded = e.target.checked; touch(); paint(); };
+
+const lock = on => { busy = on; for (const i of ['save', 'next', 'note', 'excl', 'drop']) $(i).disabled = on; };
+const here = s => { const i = st.findIndex(x => x.id === s.id); if (i < 0) st.push(s); else if (st[i].rev <= s.rev) st[i] = s; if (s.rev === lastRev + 1) lastRev = s.rev; arrange(); return st.find(x => x.id === s.id); };
+async function save(next, force) {
+  if (busy) return ''; lock(true); say('저장하는 중입니다.');
+  let r;
+  try { r = await call('saveStudent', { id: cur.id, rev: cur.rev, force, P: rec.P, S: rec.S, excluded: rec.excluded, note: $('note').value.trim() }); }
+  catch (e) { lock(false); say('저장하지 못했습니다. ' + (e.message || e), true); return ''; }
+  lock(false);
+  if (r.conflict) {
+    if (r.conflict.deleted) { say('다른 선생님이 삭제한 학생입니다. 전체 현황에서 되돌린 뒤 저장해 주세요.', true); return ''; }
+    const a = await ask(`다른 선생님이 ${r.conflict.saved || '방금'}에 ${cur.name} 학생을 먼저 저장했습니다. 내가 입력한 내용으로 바꿀까요?`, '예, 내 내용으로', '아니요, 저장된 내용 보기', '취소');
+    if (a === 'yes') { cur = { ...cur, rev: r.conflict.rev }; return save(next, true); }
+    if (a === 'no') { dirty = false; open(here(r.conflict)); say('다른 선생님이 저장한 내용을 불러왔습니다.'); }
+    return '';
+  }
+  const s = here(r), a = inClass(), n = a[a.indexOf(s) + 1], msg = `${s.name} 학생을 저장했습니다. ${won(won2(s))}` + (next && !n ? ' · 이 반의 마지막 학생입니다.' : '');
+  open(next && n ? n : s); say(msg); toSheet(s.rev);
+  return msg;
+}
+$('save').onclick = () => save(false); $('next').onclick = () => save(true);
+
+$('resend').onclick = async () => { $('resend').disabled = true; $('allmsg').textContent = '시트3에 쓰는 중입니다.'; if (await toSheet()) $('allmsg').textContent = '구글 시트3에 모두 기록했습니다.'; $('resend').disabled = false; };
+
+$('drop').onclick = async () => {
+  if (busy || await ask(`${cur.grade} ${cur.name} 학생을 삭제하시겠습니까? 전체 현황에서 되돌릴 수 있습니다.`) !== 'yes') return;
+  lock(true); const c = cur;
+  try {
+    let r = await call('removeStudent', { id: c.id, rev: c.rev });
+    if (r.conflict && !r.conflict.deleted) { lock(false); dirty = false; open(here(r.conflict)); return say('다른 선생님이 방금 저장한 학생입니다. 내용을 확인한 뒤 다시 삭제해 주세요.', true); }
+    r = r.conflict || r; st = st.filter(s => s.id !== c.id); gone = gone.filter(s => s.id !== c.id).concat(r); dirty = false;
+    lock(false); drawPick(); open(inClass()[0]); say(`${c.name} 학생을 삭제했습니다.`); toSheet(r.rev);
+  } catch (e) { lock(false); say('삭제하지 못했습니다. ' + (e.message || e), true); }
+};
+$('gonelist').onclick = async e => {
+  const s = gone.find(x => x.id === e.target.dataset.id); if (!s || busy) return;
+  if (st.some(x => x.grade === s.grade && x.name === s.name)) return $('allmsg').textContent = `${s.grade}에 같은 이름의 학생이 이미 있습니다.`;
+  lock(true);
+  try { const r = await call('removeStudent', { id: s.id, rev: s.rev, restore: true, force: true }); gone = gone.filter(x => x.id !== s.id); here(r); drawPick(); drawList(); drawAll(); $('allmsg').textContent = `${s.name} 학생을 되돌렸습니다.`; toSheet(r.rev); }
+  catch (x) { $('allmsg').textContent = '되돌리지 못했습니다. ' + (x.message || x); }
+  lock(false);
+};
+
+/* 반 정리 PDF. 화면 글꼴로 A4 쪽을 그린 뒤 이미지로 담아 어느 기기에서나 한글이 깨지지 않습니다. */
+function classPdf() {
+  const a = inClass(), p = part(a[0]), S = 2, PW = 595, PH = 842, M = 42, F = '"IBM Plex Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif', pages = [];
+  let c, y;
+  const font = (n, b) => { c.font = `${b ? 700 : 400} ${n}px ${F}`; };
+  const text = (t, x, size, o = {}) => { font(size, o.b); c.fillStyle = o.c || '#14191b'; c.textAlign = o.r ? 'right' : 'left'; c.fillText(t, x, o.y ?? y); };
+  const rule = (at, col = '#cfd6d7') => { c.fillStyle = col; c.fillRect(M, at, PW - M * 2, .8); };
+  const wrap = (t, w, size) => { font(size); const out = []; let l = ''; for (const k of t.split(/(?<=[ ,/])/)) { if (l && c.measureText(l + k).width > w) { out.push(l.trimEnd()); l = ''; } l += k; while (c.measureText(l).width > w) { let i = l.length; while (i > 1 && c.measureText(l.slice(0, i)).width > w) i--; out.push(l.slice(0, i)); l = l.slice(i); } } if (l) out.push(l); return out; };
+  const page = () => { const v = document.createElement('canvas'); v.width = PW * S; v.height = PH * S; c = v.getContext('2d'); c.scale(S, S); c.fillStyle = '#fff'; c.fillRect(0, 0, PW, PH); pages.push(v); y = M + 12; };
+  const cls = p.lv === '유' ? '유치원' : `${LV[p.lv]} ${p.yr}학년 ${p.cl}반`, done = a.filter(s => s.saved);
+  page();
+  text('2026학년도 2학기 통학비 정리', M, 21, { b: 1 }); y += 22;
+  text(`광주선우학교 ${cls} · 수업일수 ${cal.school.length}일 (2026.8.24. ~ 2027.1.8.)`, M, 11, { c: '#5b6669' }); y += 30;
+  text(`반 합계 ${won(done.reduce((n, s) => n + won2(s), 0))}`, M, 17, { b: 1 }); text(`${a.length}명 중 ${done.length}명 입력`, PW - M, 11, { r: 1, c: '#5b6669' }); y += 12; rule(y, '#14191b'); y += 20;
+  const how = (k, t, u) => `${k} ${t.days}일 (${Object.entries(t.by).map(([n, x]) => `${n}회 ${x}일`).join(', ')}), 총 ${t.total}회 × ${won(u)}`;
+  for (const s of a) {
+    const lines = [];
+    if (s.saved) {
+      const m = money(s, s); if (m.p.total) lines.push(how('보호자', m.p, s.fareP)); if (m.q.total) lines.push(how('학생', m.q, s.fareS));
+      if (s.excluded) lines.push('지급 제외'); else if (!lines.length) lines.push('통학 횟수 없음');
+      for (const [k, q] of [['보호자', s.P], ['학생', s.S]]) { const ch = cal.school.filter(d => q.ov[d] !== undefined).map(d => `${+d.slice(5, 7)}/${+d.slice(8)} ${q.ov[d]}회`); if (ch.length) lines.push(`${k} 날짜별 변경: ${ch.join(', ')}`); if (q.w.some(n => n) && (q.a !== cal.start || q.b !== cal.end)) lines.push(`${k} 적용 기간: ${md(q.a)} ~ ${md(q.b)}`); }
+    } else lines.push('아직 입력하지 않았습니다.');
+    if (s.note) lines.push('비고: ' + s.note);
+    const body = lines.flatMap(t => wrap(t, PW - M * 2, 10.5));
+    if (y + 16 + body.length * 15 > PH - M - 14) page();
+    text(s.name, M, 13, { b: 1 }); text(s.saved ? won(won2(s)) : '미입력', PW - M, 13, { b: 1, r: 1 }); y += 17;
+    for (const l of body) { if (y > PH - M - 14) page(); text(l, M, 10.5, { c: '#3c4649' }); y += 15; }
+    rule(y - 4); y += 16;
+  }
+  const t = new Date(); pages.forEach((v, i) => { c = v.getContext('2d'); text(`${t.getFullYear()}.${t.getMonth() + 1}.${t.getDate()}. 작성`, M, 9.5, { y: PH - 26, c: '#5b6669' }); text(`${i + 1} / ${pages.length}`, PW - M, 9.5, { y: PH - 26, r: 1, c: '#5b6669' }); });
+  const out = [], off = []; let len = 0; const enc = new TextEncoder(), put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; out.push(b); len += b.length; }, obj = (n, ...x) => { off[n] = len; put(n + ' 0 obj\n'); x.forEach(put); put('\nendobj\n'); };
+  put('%PDF-1.4\n'); obj(1, '<</Type/Catalog/Pages 2 0 R>>'); obj(2, `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => 3 + i * 3 + ' 0 R').join(' ')}]>>`);
+  pages.forEach((v, i) => {
+    const n = 3 + i * 3, jpg = Uint8Array.from(atob(v.toDataURL('image/jpeg', .92).split(',')[1]), x => x.charCodeAt(0)), draw = `q ${PW} 0 0 ${PH} 0 0 cm /I Do Q`;
+    obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${PW} ${PH}]/Resources<</XObject<</I ${n + 2} 0 R>>>>/Contents ${n + 1} 0 R>>`); obj(n + 1, `<</Length ${draw.length}>>stream\n${draw}\nendstream`);
+    obj(n + 2, `<</Type/XObject/Subtype/Image/Width ${v.width}/Height ${v.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>stream\n`, jpg, '\nendstream');
+  });
+  const x = len, n = off.length; put(`xref\n0 ${n}\n0000000000 65535 f \n` + off.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer<</Size ${n}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+  return { blob: new Blob(out, { type: 'application/pdf' }), name: `통학비_2학기_${cls.replace(/ /g, '_')}.pdf` };
+}
+$('pdf').onclick = () => guard(async () => {
+  try {
+    const f = classPdf();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(f.blob); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    say('PDF를 내려받았습니다. 저장된 내용만 들어갑니다.');
+  } catch (e) { say('PDF를 만들지 못했습니다. ' + (e?.message || e), true); }
+});
+
+const FARE = { 유: 0, 초: 0, 중: 400, 고: 400, 전: 1400 }, opts = a => a.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+$('n-lv').innerHTML = opts(Object.entries(LV)); $('n-p').innerHTML = opts([4, 3, 2, 1, 0].map(n => [n, n + '회'])); $('n-s').innerHTML = opts([0, 1, 2].map(n => [n, n + '회']));
+const lvl = () => { const v = $('n-lv').value; $('n-f').value = FARE[v]; for (const i of ['n-yr', 'n-cl']) { $(i).disabled = v === '유'; if (v === '유') $(i).value = ''; } };
+$('n-lv').onchange = lvl;
+$('add').onclick = () => guard(() => { open(st.find(s => s.id === cur.id)); $('newf').reset(); $('n-lv').value = sel.lv; lvl(); $('n-yr').value = sel.yr; $('n-cl').value = sel.cl; $('n-msg').textContent = ''; $('new').showModal(); $('n-name').focus(); });
+$('n-no').onclick = () => $('new').close();
+$('newf').onsubmit = async e => {
+  e.preventDefault(); if (busy) return;
+  const v = $('n-lv').value, grade = v === '유' ? '유치원' : `${v}${+$('n-yr').value}-${+$('n-cl').value}`, name = $('n-name').value.trim();
+  if (!name) return $('n-msg').textContent = '이름을 입력해 주세요.';
+  if (st.some(s => s.grade === grade && s.name === name)) return $('n-msg').textContent = `${grade}에 같은 이름의 학생이 있습니다. '${name}B'처럼 구분해 주세요.`;
+  busy = true; $('n-ok').disabled = true; $('n-msg').textContent = '';
+  try {
+    const s = await call('addStudent', { grade, name, fareS: Math.max(0, +$('n-f').value || 0), tripS: $('n-s').value, tripP: $('n-p').value, note: $('n-note').value.trim() });
+    const x = here(s); sel = part(x); drawPick(); open(x); $('new').close(); toSheet(x.rev);
+  } catch (x) { $('n-msg').textContent = '추가하지 못했습니다. ' + (x.message || x); }
+  busy = false; $('n-ok').disabled = false;
+};
+const arrange = () => st.sort((a, b) => rank(a.grade) - rank(b.grade) || (a.order || 0) - (b.order || 0));
+
+function drawAll() {
+  const line = (t, a) => `<tr><td>${t}</td><td>${a.length}명</td><td>${a.filter(s => s.saved).length}명</td><td>${won(a.reduce((n, s) => n + won2(s), 0))}</td></tr>`;
+  $('rows').innerHTML = uniq(st.map(s => s.grade)).map(g => line(`<button data-g="${esc(g)}">${esc(g)}</button>`, st.filter(s => s.grade === g))).join('');
+  $('foot').innerHTML = line('합계', st);
+  $('gone').hidden = !gone.length; $('gonelist').innerHTML = gone.map(s => `<button data-id="${esc(s.id)}">${esc(s.grade)} ${esc(s.name)} 되돌리기</button>`).join('');
+}
+function show(v) {
+  view = v; const c = v === 'class';
+  $('tab-class').setAttribute('aria-pressed', c); $('tab-all').setAttribute('aria-pressed', !c);
+  $('work').hidden = $('pick').hidden = $('bar').hidden = !c; $('all').hidden = c;
+  if (!c) drawAll();
+}
+$('tab-class').onclick = () => show('class');
+$('tab-all').onclick = () => guard(() => { open(st.find(s => s.id === cur.id)); show('all'); });
+$('rows').onclick = e => { const g = e.target.dataset.g; if (g) { sel = part({ grade: g }); drawPick(); open(inClass()[0]); show('class'); scrollTo(0, 0); } };
+
+async function start() {
+  if (!API) return $('termline').textContent = '아직 서버가 연결되지 않았습니다. config.js에 앱스크립트 웹 앱 주소를 넣어 주세요.';
+  if (!code) return $('login').showModal();
+  try {
+    const r = await call('getData'); cal = r.calendar; st = r.students.filter(s => !s.deleted); gone = r.students.filter(s => s.deleted);
+    lastRev = r.rev || 0; arrange();
+    if (!st.length) throw new Error('학생 명단이 비어 있습니다.');
+    keep('sessionStorage', 'tonghak.code', code); listen();
+    const f = d => d.replace(/^\d+-0?(\d+)-0?(\d+)$/, '$1월 $2일');
+    $('termline').innerHTML = `수업일수 <b>${cal.school.length}일</b> · ${f(cal.start)} ~ ${f(cal.end)}`;
+    sel = part(st[0]); try { const k = JSON.parse(keep('localStorage', 'tonghak.class')); if (st.some(s => { const p = part(s); return p.lv === k.lv && p.yr === k.yr && p.cl === k.cl; })) sel = k; } catch {}
+    drawPick(); drawCal(); show('class');
+    open(inClass()[0]);
+  } catch (e) {
+    const m = e.message || String(e);
+    if (e.auth) { code = ''; keep('sessionStorage', 'tonghak.code', ''); $('codemsg').textContent = '접속 코드가 맞지 않습니다.'; return $('login').showModal(); }
+    $('termline').textContent = '자료를 불러오지 못했습니다. ' + m;
+  }
+}
+$('codef').onsubmit = e => { e.preventDefault(); code = $('code').value.trim(); $('codemsg').textContent = ''; $('login').close(); $('termline').textContent = '불러오는 중입니다.'; start(); };
+start();
+}
+</script>
+</body>
+</html>
