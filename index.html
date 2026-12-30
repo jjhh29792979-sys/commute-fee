@@ -249,16 +249,13 @@ function listen() {
   document.addEventListener('visibilitychange', pull);
 }
 
-/* 아직 저장하지 않은 학생은 시트의 이동 횟수와 비고(예: 등교(매일)/하교(금))로 기본값을 제안합니다. */
+/* 아직 저장하지 않은 학생은 모두 0회에서 시작합니다. 화면에서 새로 추가한 학생만 그때 고른 횟수를 씁니다. */
 function suggest(s) {
-  const days = t => t === '매일' ? [1, 2, 3, 4, 5] : [...t].map(c => W.indexOf(c)).filter(n => n > 0 && n < 6);
-  const fill = n => Array(5).fill(Number(n) || 0), mk = w => ({ w, a: cal.start, b: cal.end, ov: {} });
-  let w = fill(0), hit = false;
-  for (const [, k, t] of `${s.note}/${s.note2}`.matchAll(/(등하교|등교|하교)\((매일|[월화수목금,·\s]+)\)/g)) { hit = true; for (const d of days(t)) w[d - 1] += k === '등하교' ? 4 : 2; }
-  const only = [...s.note.matchAll(/([월화수목금]+)(?:요일)?\s*[등하]교만/g)].pop();
-  if (!hit && only) { hit = true; for (const d of days(only[1])) w[d - 1] = 2; }
-  return { P: mk(hit ? w : fill(s.tripP)), S: mk(fill(s.tripS)) };
+  const mk = n => ({ w: Array(5).fill(s.added ? Number(n) || 0 : 0), a: cal.start, b: cal.end, ov: {} });
+  return { P: mk(s.tripP), S: mk(s.tripS) };
 }
+/* 명단과 함께 옮겨 온 1학기 비고는 저장 전에는 보이지 않게 합니다. */
+const noteOf = s => s.saved || s.added ? s.note : '';
 
 const seg = (id, items, val) => $(id).innerHTML = items.map(([v, t]) => `<button data-v="${esc(v)}" aria-pressed="${v === val}">${esc(t)}</button>`).join('');
 function drawPick() {
@@ -281,11 +278,11 @@ function open(s) {
   cur = s; const g = suggest(s); rec = structuredClone({ P: s.P || g.P, S: s.S || g.S, excluded: s.excluded }); dirty = false; hist = [];
   layer = s.fareS && !+s.tripP.split('/')[0] ? 'S' : 'P';
   $('name').textContent = s.name;
-  $('was').textContent = s.grade + (s.saved ? ` · 저장 ${s.saved}` : s.amt0 ? ` · 아직 미입력 (기존 시트 금액 ${won(s.amt0)})` : ' · 아직 미입력') + (s.note2 ? ` · ${s.note2}` : '');
-  $('note').value = s.note; $('excl').checked = s.excluded;
+  $('was').textContent = s.grade + (s.saved ? ` · 저장 ${s.saved}` : ' · 아직 미입력');
+  $('note').value = noteOf(s); $('excl').checked = s.excluded;
   $('from').min = $('to').min = cal.start; $('to').max = $('from').max = cal.end;
   $('layer').hidden = !s.fareS;
-  say(s.saved ? '' : s.added ? '추가한 학생입니다. 횟수를 확인한 뒤 저장해 주세요.' : '시트의 이동 횟수와 비고로 채운 기본값입니다. 확인한 뒤 저장해 주세요.'); drawList(); paint();
+  say(s.saved ? '' : s.added ? '추가한 학생입니다. 횟수를 확인한 뒤 저장해 주세요.' : '아직 입력 전입니다. 요일별 횟수를 고른 뒤 결석한 날을 0회로 바꿔 주세요.'); drawList(); paint();
 }
 function drawCal() {
   const out = []; let [y, m] = cal.start.split('-').map(Number); const [ey, em] = cal.end.split('-').map(Number), school = new Set(cal.school);
@@ -340,10 +337,10 @@ function ask(text, yes = '예', no = '아니요', cancel = '') {
 }
 for (const k of ['yes', 'no', 'cancel']) $(k).onclick = () => { const f = answer; answer = null; $('ask').close(); f?.(k); };
 $('ask').onclose = () => { answer?.('cancel'); answer = null; };
-/* 이동 전에 저장할지 묻습니다. always면 아직 한 번도 저장하지 않은 학생도 묻습니다. */
+/* 이동 전에 저장할지 묻습니다. always면 횟수는 있지만 한 번도 저장하지 않은 학생도 묻습니다. */
 async function guard(f, always) {
   if (busy) return;
-  if (dirty || always && !cur.saved) {
+  if (dirty || always && !cur.saved && money(cur, rec).p.total + money(cur, rec).q.total) {
     const a = await ask(`${cur.name} 학생의 통학비를 저장하시겠습니까?`, '예', '아니요', '취소');
     if (a === 'cancel') return;
     if (a === 'yes') { const ok = await save(false); if (!ok) return; f(); return say(ok); }
@@ -383,7 +380,10 @@ $('excl').onchange = e => { rec.excluded = e.target.checked; touch(); paint(); }
 const lock = on => { busy = on; for (const i of ['save', 'next', 'note', 'excl', 'drop']) $(i).disabled = on; };
 const here = s => { const i = st.findIndex(x => x.id === s.id); if (i < 0) st.push(s); else if (st[i].rev <= s.rev) st[i] = s; if (s.rev === lastRev + 1) lastRev = s.rev; arrange(); return st.find(x => x.id === s.id); };
 async function save(next, force) {
-  if (busy) return ''; lock(true); say('저장하는 중입니다.');
+  if (busy) return '';
+  const m0 = money(cur, rec);
+  if (!rec.excluded && !m0.p.total && !m0.q.total && await ask(`${cur.name} 학생의 통학 횟수가 모두 0회입니다. 0원으로 저장하시겠습니까?`) !== 'yes') return '';
+  lock(true); say('저장하는 중입니다.');
   let r;
   try { r = await call('saveStudent', { id: cur.id, rev: cur.rev, force, P: rec.P, S: rec.S, excluded: rec.excluded, note: $('note').value.trim() }); }
   catch (e) { lock(false); say('저장하지 못했습니다. ' + (e.message || e), true); return ''; }
@@ -444,7 +444,7 @@ function classPdf() {
       if (s.excluded) lines.push('지급 제외'); else if (!lines.length) lines.push('통학 횟수 없음');
       for (const [k, q] of [['보호자', s.P], ['학생', s.S]]) { const ch = cal.school.filter(d => q.ov[d] !== undefined).map(d => `${+d.slice(5, 7)}/${+d.slice(8)} ${q.ov[d]}회`); if (ch.length) lines.push(`${k} 날짜별 변경: ${ch.join(', ')}`); if (q.w.some(n => n) && (q.a !== cal.start || q.b !== cal.end)) lines.push(`${k} 적용 기간: ${md(q.a)} ~ ${md(q.b)}`); }
     } else lines.push('아직 입력하지 않았습니다.');
-    if (s.note) lines.push('비고: ' + s.note);
+    if (noteOf(s)) lines.push('비고: ' + noteOf(s));
     const body = lines.flatMap(t => wrap(t, PW - M * 2, 10.5));
     if (y + 16 + body.length * 15 > PH - M - 14) page();
     text(s.name, M, 13, { b: 1 }); text(s.saved ? won(won2(s)) : '미입력', PW - M, 13, { b: 1, r: 1 }); y += 17;
